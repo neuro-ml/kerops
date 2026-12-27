@@ -19,6 +19,7 @@ of squares over N, H, W, D in fp32. Ops are in `kerops.ops`.
 | `addition.AddStats(x, y)` | `x + y` and its stats | `addition.AddStatsBackward(grad, mean_grad, sqmean_grad, x + y)`: `x` |
 | `avgpool.AvgPoolCeilStats(x)` | `F.avg_pool3d(x, 2, ceil_mode=True)` and its stats | `avgpool.AvgPoolCeilStatsBackward(grad, mean_grad, sqmean_grad, out, x.shape)`: `x` |
 | `bnrelu.ApplyBNReLU(x, w, b)` | `F.relu(x * w + b)` per channel: batch norm with stats folded into `w`, `b` | `bnrelu.ApplyBNReLUBackward(x, w, b, grad)`: `x`, `w`, `b` |
+| `norm_act.ApplyNormAct(x, w, b, activation, slope)`, `w`, `b` of `[N, C]` | `f(x * w + b)` per sample and channel, `f` one of `relu`, `leaky_relu` with `slope`, `silu`, `gelu_tanh` | `norm_act.ApplyNormActBackward(x, w, b, grad, activation, slope)`: `x`, `w`, `b` |
 | `stats.Stats(x)` | stats of `x` | `stats.StatsBackward(x, mean_grad, sqmean_grad)`: `x` |
 | `quantization.QuantUint8Window(x, window)` | `((x.clamp(-window, window) + window) / (2 * window) * 255).to(torch.uint8)` | `quantization.DequantUint8Window(q, dtype, window)`: `x` back |
 
