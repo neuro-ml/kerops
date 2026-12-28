@@ -8,7 +8,8 @@ from ..utils import cdiv, stats_layout, zero_stats
 
 @ConfiguredFunction.configure()
 def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536, short_row_warps=2, long_row_warps=4):
-    """Pooled x, its mean and mean of squares, the last two [N, C] if per_sample else [C]."""
+    """F.avg_pool3d(x, 2, ceil_mode=True), where a side of 1 stays 1, its mean and mean of squares, the last two [N, C] if
+    per_sample else [C]."""
     num_channels = x.shape[1]
     input_d = x.shape[-1]
     MAX_SIZE = l1_cache_bytes // x.element_size()  # 32768 for fp16
@@ -20,7 +21,7 @@ def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536, short_row_
     assert x.is_contiguous(memory_format=torch.channels_last_3d)
 
     BLOCK_SIZE = next_power_of_2(input_d * num_channels)
-    almost_half_d = BLOCK_SIZE // (2 * num_channels)
+    almost_half_d = next_power_of_2(cdiv(input_d, 2))
 
     out_shape = [x.shape[0], x.shape[1]] + [cdiv(sh, 2) for sh in x.shape[2:]]
     output = torch.empty(out_shape, dtype=torch.float16, device=x.device, memory_format=torch.channels_last_3d)
@@ -82,8 +83,7 @@ def AvgPoolCeilStatsBackward(
     assert inpgrad.dtype == output.dtype == torch.float16
     assert meangrad.dtype == sqmeangrad.dtype == torch.float32
 
-    BLOCK_SIZE = next_power_of_2(d_outgrad * num_channels)
-    almost_half_d = BLOCK_SIZE // (2 * num_channels)
+    almost_half_d = next_power_of_2(cdiv(d_outgrad, 2))
 
     outgrad_shape = [bsize, num_channels, h_outgrad, w_outgrad, d_outgrad]
     outgrad = torch.empty(
