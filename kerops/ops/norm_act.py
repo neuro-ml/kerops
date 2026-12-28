@@ -3,11 +3,9 @@ from math import floor, log2
 import torch
 from triton import next_power_of_2
 
-from ..kernels.norm_act import _ApplyNormAct_cl3d_backward_impl, _ApplyNormAct_cl3d_impl
+from ..kernels.norm_act import ACTIVATIONS, _ApplyNormAct_cl3d_backward_impl, _ApplyNormAct_cl3d_impl
 from ..settings import ConfiguredFunction
 from ..utils import cdiv
-
-ACTIVATIONS = ('relu', 'leaky_relu', 'silu', 'gelu_tanh')
 
 
 def check_inputs(x, weight, bias, activation):
@@ -60,8 +58,8 @@ def ApplyNormActBackward(x, weight, bias, grad, activation, slope=0.01, /, *, l1
     assert grad.is_contiguous(memory_format=torch.channels_last_3d)
     voxels, block_voxels, grid = split_voxels(x, l1_cache_bytes)
     x_grad = torch.empty_like(x)
-    weight_grad = torch.zeros(x.shape[:2], device=x.device)
-    bias_grad = torch.zeros(x.shape[:2], device=x.device)
+    weight_grad = torch.zeros(x.shape[:2], dtype=torch.float32, device=x.device)
+    bias_grad = torch.zeros(x.shape[:2], dtype=torch.float32, device=x.device)
 
     _ApplyNormAct_cl3d_backward_impl[grid](
         x,
