@@ -83,5 +83,5 @@ def _ApplyNormAct_cl3d_backward_impl(
     grad = grad * derivative
 
     tl.store(X_grad_ptr + offset, grad * weight, mask=mask)
-    tl.atomic_add(Weight_grad_ptr + stats_offset, tl.sum(grad * x, axis=0))
-    tl.atomic_add(Bias_grad_ptr + stats_offset, tl.sum(grad, axis=0))
+    tl.atomic_add(Weight_grad_ptr + stats_offset, tl.sum(grad * x, axis=0), sem='relaxed')
+    tl.atomic_add(Bias_grad_ptr + stats_offset, tl.sum(grad, axis=0), sem='relaxed')

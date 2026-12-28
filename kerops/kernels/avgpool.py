@@ -89,8 +89,8 @@ def _AvgPoolCeilStats_cl3d_impl(
     output = tl.trans(output)
     mean = tl.sum(output, axis=1) / numel_no_channels_output
     sqmean = tl.sum(output * output, axis=1) / numel_no_channels_output
-    tl.atomic_add(Mean_ptr + channels_offset, mean)
-    tl.atomic_add(Sqmean_ptr + channels_offset, sqmean)
+    tl.atomic_add(Mean_ptr + channels_offset, mean, sem='relaxed')
+    tl.atomic_add(Sqmean_ptr + channels_offset, sqmean, sem='relaxed')
 
 
 @triton.jit

@@ -19,8 +19,8 @@ def _Stats_cl3d_impl(
     mean = tl.sum(x, axis=0) / numel_no_channels
     sqmean = tl.sum(x * x, axis=0) / numel_no_channels
 
-    tl.atomic_add(Mean_ptr + channels_offset, mean)
-    tl.atomic_add(Sqmean_ptr + channels_offset, sqmean)
+    tl.atomic_add(Mean_ptr + channels_offset, mean, sem='relaxed')
+    tl.atomic_add(Sqmean_ptr + channels_offset, sqmean, sem='relaxed')
 
 
 @triton.jit
