@@ -30,7 +30,7 @@ def split_voxels(x, l1_cache_bytes):
 
 
 @ConfiguredFunction.configure()
-def ApplyNormAct(x, weight, bias, activation, slope=0.01, /, *, l1_cache_bytes=65536, num_warps=8):
+def ApplyNormAct(x, weight, bias, activation, slope=0.01, /, *, l1_cache_bytes=4096, num_warps=8):
     """activation(x * weight + bias) with weight and bias of [N, C]; slope is used by leaky_relu only."""
     check_inputs(x, weight, bias, activation)
     voxels, block_voxels, grid = split_voxels(x, l1_cache_bytes)
