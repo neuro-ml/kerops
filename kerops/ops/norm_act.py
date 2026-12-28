@@ -16,6 +16,8 @@ def check_inputs(x, weight, bias, activation):
     assert x.is_contiguous(memory_format=torch.channels_last_3d)
     assert weight.shape == bias.shape == x.shape[:2]
     assert weight.dtype == bias.dtype == torch.float32
+    assert weight.is_contiguous()
+    assert bias.is_contiguous()
     assert activation in ACTIVATIONS
 
 
@@ -36,8 +38,8 @@ def ApplyNormAct(x, weight, bias, activation, slope=0.01, /, *, l1_cache_bytes=6
 
     _ApplyNormAct_cl3d_impl[grid](
         x,
-        weight.contiguous(),
-        bias.contiguous(),
+        weight,
+        bias,
         output,
         float(slope),
         voxels,
@@ -63,8 +65,8 @@ def ApplyNormActBackward(x, weight, bias, grad, activation, slope=0.01, /, *, l1
 
     _ApplyNormAct_cl3d_backward_impl[grid](
         x,
-        weight.contiguous(),
-        bias.contiguous(),
+        weight,
+        bias,
         grad,
         x_grad,
         weight_grad,

@@ -72,10 +72,10 @@ def test_apply_norm_act_batch_norm(channels, exact_shape, activation):
     x = random_input(bsize, channels, *sides)
     weight, bias = torch.randn(channels, device='cuda') + 0.5, torch.randn(channels, device='cuda') * 2
     out_grad = torch.randn_like(x)
-    expanded = weight.expand(bsize, -1), bias.expand(bsize, -1)
+    repeated = weight.repeat(bsize, 1), bias.repeat(bsize, 1)
 
-    out = ApplyNormAct(x, *expanded, activation)
-    grad, weight_grad, bias_grad = ApplyNormActBackward(x, *expanded, out_grad, activation)
+    out = ApplyNormAct(x, *repeated, activation)
+    grad, weight_grad, bias_grad = ApplyNormActBackward(x, *repeated, out_grad, activation)
 
     assert_close(out, torch_norm_act(x, weight, bias, activation), max_error=2e-6, mean_error=1e-8)
     references = torch_norm_act_grads(x, weight, bias, out_grad, activation)
