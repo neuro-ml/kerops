@@ -11,7 +11,6 @@ from triton.testing import do_bench
 from kerops.__version__ import __version__
 from kerops.ops.addition import AddStats, AddStatsBackward
 from kerops.ops.avgpool import AvgPoolCeilStats, AvgPoolCeilStatsBackward
-from kerops.ops.bnrelu import ApplyBNReLU, ApplyBNReLUBackward
 from kerops.ops.conv import Conv3d, Conv3dWgrad, DWConv, DWConvWGRAD
 from kerops.ops.conv.conv import channel_pairs
 from kerops.ops.conv.conv_wgrad import cudnn_wgrad
@@ -55,11 +54,6 @@ def stats(r):
 def stats_grad(r, mean_grad, sqmean_grad):
     n = r.numel() // r.shape[1]
     return per_channel(mean_grad / n) + r * per_channel(2 * sqmean_grad / n)
-
-
-def affine_backward(x, weight, grad):
-    """Gradients of x, weight and bias from the gradient of x * weight + bias."""
-    return (grad * weight).half(), (grad * x).sum(DIMS), grad.sum(DIMS)
 
 
 # Each op below takes its channels and the input size and returns (kerops call, torch call).
@@ -182,20 +176,6 @@ def avgpool_stats_backward(c, s):
     return lambda: AvgPoolCeilStatsBackward(pooled_grad, mean_grad, sqmean_grad, pooled, x.shape), reference
 
 
-def bn_relu(c, s):
-    x, weight, bias = activation(c, s), vector(c), vector(c)
-    weight_torch, bias_torch = per_channel(weight.half()), per_channel(bias.half())
-    return lambda: ApplyBNReLU(x, weight, bias), lambda: torch.addcmul(bias_torch, x, weight_torch).relu_()
-
-
-def bn_relu_backward(c, s):
-    x, grad, weight, bias = activation(c, s), activation(c, s), per_channel(vector(c)), per_channel(vector(c))
-    return (
-        lambda: ApplyBNReLUBackward(x, weight, bias, grad),
-        lambda: affine_backward(x, weight, grad * (x * weight + bias > 0)),
-    )
-
-
 def norm_gelu(c, s):
     x, weight, bias = activation(c, s), vector(c), vector(c)
     weight_torch, bias_torch = per_channel(weight.half()), per_channel(bias.half())
@@ -210,8 +190,8 @@ def norm_gelu_backward(c, s):
     weight_torch, bias_torch = per_channel(weight), per_channel(bias)
 
     def reference():
-        normalized = x * weight_torch + bias_torch
-        return affine_backward(x, weight_torch, torch.ops.aten.gelu_backward(grad, normalized, approximate='tanh'))
+        z_grad = torch.ops.aten.gelu_backward(grad, x * weight_torch + bias_torch, approximate='tanh')
+        return (z_grad * weight_torch).half(), (z_grad * x).sum(DIMS), z_grad.sum(DIMS)
 
     return lambda: ApplyNormActBackward(x, weight[None], bias[None], grad, 'gelu_tanh'), reference
 
@@ -256,8 +236,6 @@ OPS = {
     'AddStatsBackward': (add_stats_backward, CHANNELS, 'torch eager'),
     'AvgPoolCeilStats': (avgpool_stats, CHANNELS, 'torch eager'),
     'AvgPoolCeilStatsBackward': (avgpool_stats_backward, CHANNELS, 'torch eager'),
-    'ApplyBNReLU': (bn_relu, CHANNELS, 'torch eager'),
-    'ApplyBNReLUBackward': (bn_relu_backward, CHANNELS, 'torch eager'),
     'ApplyNormAct': (norm_gelu, CHANNELS, 'torch eager, gelu_tanh'),
     'ApplyNormActBackward': (norm_gelu_backward, CHANNELS, 'torch eager, gelu_tanh'),
     'Stats': (stats_forward, CHANNELS, 'torch eager'),
