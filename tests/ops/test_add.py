@@ -44,11 +44,11 @@ def test_addstats_backward(bsize, channels, other_1, other_2, other_3, per_sampl
 
 
 @pytest.mark.parametrize('inplace', [False, True])
-def test_addstats_exact(channels, power_of_2_shape, per_sample, inplace):
+def test_addstats_exact(exact_channels, power_of_2_shape, per_sample, inplace):
     bsize, *sides = power_of_2_shape
     torch.manual_seed(322)
-    x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
-    y = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
+    x = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
+    y = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
 
     reference = x.double() + y.double()
 
@@ -61,11 +61,11 @@ def test_addstats_exact(channels, power_of_2_shape, per_sample, inplace):
     assert_exact(sqmean, reference_sqmean)
 
 
-def test_addstats_backward_exact(channels, power_of_2_shape, per_sample):
+def test_addstats_backward_exact(exact_channels, power_of_2_shape, per_sample):
     bsize, *sides = power_of_2_shape
     torch.manual_seed(322)
-    out = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
-    out_grad = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
+    out = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
+    out_grad = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
     # Multiples of the voxel count, so that the stats add integers to the gradient.
     stats_shape = out.shape[:2] if per_sample else out.shape[1:2]
     voxels = out.numel() // stats_shape.numel()

@@ -78,11 +78,11 @@ def test_apply_norm_act_backward(bsize, channels, other_1, other_2, other_3, per
 
 
 @pytest.mark.parametrize('activation', ['relu', 'leaky_relu'])
-def test_apply_norm_act_exact(channels, exact_shape, per_sample, activation):
+def test_apply_norm_act_exact(exact_channels, exact_shape, per_sample, activation):
     bsize, *sides = exact_shape
     torch.manual_seed(322)
-    x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
-    out_grad = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
+    x = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
+    out_grad = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
     stats_shape = x.shape[:2] if per_sample else x.shape[1:2]
     weight, bias = small_integers(2, *stats_shape, dtype=torch.float32)
 

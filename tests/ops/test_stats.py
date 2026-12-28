@@ -36,10 +36,10 @@ def test_stats_backward(bsize, channels, other_1, other_2, other_3, per_sample):
     assert_close(grad, x_fp32.grad, max_error=1e-5, mean_error=1e-7)
 
 
-def test_stats_exact(channels, power_of_2_shape, per_sample):
+def test_stats_exact(exact_channels, power_of_2_shape, per_sample):
     bsize, *sides = power_of_2_shape
     torch.manual_seed(322)
-    x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
+    x = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
 
     mean, sqmean = Stats(x, per_sample)
 
@@ -48,10 +48,10 @@ def test_stats_exact(channels, power_of_2_shape, per_sample):
     assert_exact(sqmean, reference_sqmean)
 
 
-def test_stats_backward_exact(channels, power_of_2_shape, per_sample):
+def test_stats_backward_exact(exact_channels, power_of_2_shape, per_sample):
     bsize, *sides = power_of_2_shape
     torch.manual_seed(322)
-    x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
+    x = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
     # Multiples of the voxel count, so that the gradient is of integers.
     stats_shape = x.shape[:2] if per_sample else x.shape[1:2]
     voxels = x.numel() // stats_shape.numel()

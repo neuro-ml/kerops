@@ -6,8 +6,14 @@ from kerops.ops.avgpool import AvgPoolCeilStats, AvgPoolCeilStatsBackward
 from kerops.utils import assert_close, assert_exact, reference_stats, small_integers
 
 # (bsize, H, W, D) with odd sides, whose last windows are partial, pooled to a power-of-2 voxel count, which keeps the
-# means of small integers exact. D = 511 reaches the long rows of the kernel.
-EXACT_SHAPES = [(2, 7, 15, 31), (1, 3, 3, 127), (1, 3, 3, 511), (4, 15, 7, 3)]
+# means of small integers exact. D = 127 of 256 channels is the longest row the kernel takes.
+EXACT_SHAPES = [(2, 7, 15, 31), (1, 3, 3, 127), (4, 15, 7, 3), (2, 1, 16, 8), (2, 16, 1, 8), (2, 8, 7, 1), (2, 1, 1, 1)]
+
+
+def torch_pool(x):
+    """avg_pool3d refuses a side of 1, which the op leaves as it is."""
+    kernel = [min(side, 2) for side in x.shape[2:]]
+    return F.avg_pool3d(x, kernel, ceil_mode=True)
 
 
 def test_avgpool_ceil_stats(bsize, channels, other_1, other_2, other_3, per_sample):
@@ -53,14 +59,14 @@ def test_avgpool_ceil_stats_backward(bsize, channels, other_1, other_2, other_3,
 
 
 @pytest.mark.parametrize('shape', EXACT_SHAPES, ids=str)
-def test_avgpool_ceil_stats_exact(channels, shape, per_sample):
+def test_avgpool_ceil_stats_exact(exact_channels, shape, per_sample):
     bsize, *sides = shape
     torch.manual_seed(322)
-    x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
+    x = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
 
     out, mean, sqmean = AvgPoolCeilStats(x, per_sample)
 
-    reference = F.avg_pool3d(x.double(), 2, ceil_mode=True)
+    reference = torch_pool(x.double())
     assert_exact(out, reference)
     reference_mean, reference_sqmean = reference_stats(reference, per_sample)
     assert_exact(mean, reference_mean)
@@ -68,11 +74,11 @@ def test_avgpool_ceil_stats_exact(channels, shape, per_sample):
 
 
 @pytest.mark.parametrize('shape', EXACT_SHAPES, ids=str)
-def test_avgpool_ceil_stats_backward_exact(channels, shape, per_sample):
+def test_avgpool_ceil_stats_backward_exact(exact_channels, shape, per_sample):
     bsize, *sides = shape
     torch.manual_seed(322)
-    x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
-    out = F.avg_pool3d(x, 2, ceil_mode=True).contiguous(memory_format=torch.channels_last_3d)
+    x = small_integers(bsize, exact_channels, *sides).to(memory_format=torch.channels_last_3d)
+    out = torch_pool(x).contiguous(memory_format=torch.channels_last_3d)
     out_grad = small_integers(*out.shape).to(memory_format=torch.channels_last_3d)
     # Multiples of the voxel count of the output, so that the stats add fractions of few bits to the gradient.
     stats_shape = out.shape[:2] if per_sample else out.shape[1:2]
@@ -83,7 +89,7 @@ def test_avgpool_ceil_stats_backward_exact(channels, shape, per_sample):
     grad = AvgPoolCeilStatsBackward(out_grad, mean_grad, sqmean_grad, out, x.shape)
 
     x_fp64 = x.double().requires_grad_()
-    out_fp64 = F.avg_pool3d(x_fp64, 2, ceil_mode=True)
+    out_fp64 = torch_pool(x_fp64)
     mean, sqmean = reference_stats(out_fp64, per_sample)
     ((out_fp64 * out_grad).sum() + (mean * mean_grad).sum() + (sqmean * sqmean_grad).sum()).backward()
     assert_exact(grad, x_fp64.grad)
