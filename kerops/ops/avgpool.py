@@ -13,7 +13,7 @@ def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536, short_row_
     input_d = x.shape[-1]
     MAX_SIZE = l1_cache_bytes // x.element_size()  # 32768 for fp16
 
-    assert input_d * num_channels <= MAX_SIZE
+    assert input_d * num_channels <= MAX_SIZE, f'C * D = {input_d * num_channels} is over {MAX_SIZE}'
     assert num_channels == next_power_of_2(num_channels)
     assert x.ndim == 5
     assert x.dtype == torch.float16
@@ -72,7 +72,7 @@ def AvgPoolCeilStatsBackward(
     bsize, num_channels, h_outgrad, w_outgrad, d_outgrad = outgrad_shape
     d_inpgrad = inpgrad.shape[-1]
 
-    assert d_outgrad * num_channels <= MAX_SIZE
+    assert d_outgrad * num_channels <= MAX_SIZE, f'C * D = {d_outgrad * num_channels} is over {MAX_SIZE}'
     assert inpgrad.shape[1] == num_channels
     assert inpgrad.shape == output.shape
     assert inpgrad.ndim == 5
