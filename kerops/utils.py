@@ -1,3 +1,5 @@
+from math import floor, log2
+
 import torch
 from torch.nn import functional as F
 
@@ -74,3 +76,28 @@ def cdiv(a, b):
     assert type(b) is int
 
     return (a + b - 1) // b
+
+
+def split_voxels(x, block_bytes):
+    """Voxels of a sample, voxels of a block and the grid: (blocks of a sample, samples)."""
+    num_samples, num_channels = x.shape[:2]
+    voxels = x[0, 0].numel()
+    block_voxels = 2 ** floor(log2(min(block_bytes // x.element_size() // num_channels, voxels)))
+    return voxels, block_voxels, (cdiv(voxels, block_voxels), num_samples)
+
+
+def zero_stats(x, per_sample):
+    """Mean and mean of squares to accumulate into."""
+    shape = x.shape[:2] if per_sample else x.shape[1:2]
+    mean, sqmean = (torch.zeros(shape, dtype=torch.float32, device=x.device) for _ in range(2))
+    return mean, sqmean
+
+
+def stats_layout(x, first, second):
+    """Step from the stats of a sample to those of the next, 0 for [C] of the whole batch and C for [N, C], and how many
+    voxels each of them covers."""
+    assert first.shape == second.shape
+    assert first.shape in (x.shape[:2], x.shape[1:2])
+    assert first.is_contiguous()
+    assert second.is_contiguous()
+    return x.shape[1] if first.ndim == 2 else 0, x.numel() // first.numel()

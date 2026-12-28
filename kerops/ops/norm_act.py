@@ -3,7 +3,7 @@ from triton import next_power_of_2
 
 from ..kernels.norm_act import ACTIVATIONS, _ApplyNormAct_cl3d_backward_impl, _ApplyNormAct_cl3d_impl
 from ..settings import ConfiguredFunction
-from ..voxel_blocks import split_voxels, stats_layout
+from ..utils import split_voxels, stats_layout
 
 
 def check_inputs(x, weight, bias, activation):

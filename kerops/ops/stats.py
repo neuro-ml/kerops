@@ -3,7 +3,7 @@ from triton import next_power_of_2
 
 from ..kernels.stats import _Stats_cl3d_backward_impl, _Stats_cl3d_impl
 from ..settings import ConfiguredFunction
-from ..voxel_blocks import split_voxels, stats_layout, zero_stats
+from ..utils import split_voxels, stats_layout, zero_stats
 
 
 @ConfiguredFunction.configure()

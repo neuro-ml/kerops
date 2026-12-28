@@ -1,7 +1,7 @@
 import triton
 import triton.language as tl
 
-from ..voxel_blocks import block_offsets
+from .utils import block_offsets
 
 ACTIVATIONS = ('relu', 'leaky_relu', 'silu', 'gelu_tanh')
 
