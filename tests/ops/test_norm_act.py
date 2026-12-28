@@ -53,6 +53,17 @@ def test_apply_norm_act(bsize, channels, other_1, other_2, other_3, per_sample, 
     assert_close(out, reference, max_error=2e-6, mean_error=1e-8)
 
 
+@pytest.mark.parametrize('activation', ACTIVATIONS)
+def test_apply_norm_act_takes_fp16_weight(activation):
+    torch.manual_seed(322)
+    x = random_input(2, 16, 13, 7, 37)
+    weight, bias = torch.randn(2, 16, dtype=torch.float16, device='cuda')
+
+    out = ApplyNormAct(x, weight, bias, activation)
+
+    assert torch.equal(out, ApplyNormAct(x, weight.float(), bias.float(), activation))
+
+
 def test_apply_norm_act_backward(bsize, channels, other_1, other_2, other_3, per_sample, cycled_activation):
     torch.manual_seed(322)
     # Means of 1, because sums of zero-mean gradients can cancel down to their rounding errors.

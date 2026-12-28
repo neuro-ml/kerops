@@ -12,7 +12,6 @@ def check_inputs(x, weight, bias, activation):
     assert num_channels == next_power_of_2(num_channels)
     assert x.dtype == torch.float16
     assert x.is_contiguous(memory_format=torch.channels_last_3d)
-    assert weight.dtype == bias.dtype == torch.float32
     assert activation in ACTIVATIONS
 
 
@@ -46,6 +45,7 @@ def ApplyNormActBackward(x, weight, bias, grad, activation, slope=0.01, /, *, l1
     check_inputs(x, weight, bias, activation)
     assert grad.shape == x.shape
     assert grad.dtype == torch.float16
+    assert weight.dtype == bias.dtype == torch.float32
     assert grad.is_contiguous(memory_format=torch.channels_last_3d)
     voxels, block_voxels, grid = split_voxels(x, l1_cache_bytes)
     stats_stride, _ = stats_layout(x, weight, bias)
