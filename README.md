@@ -8,8 +8,8 @@ pip install kerops
 
 # What is implemented
 Activations are fp16 `(N, C, H, W, D)` in `channels_last_3d` with C a power of 2; stats are the per-channel mean and mean
-of squares in fp32, `[C]` over the batch or, with `per_sample=True`, `[N, C]` over each sample. Ops that take stats, their
-gradients or `w`, `b` of a norm accept both shapes. Ops are in `kerops.ops`.
+of squares in fp32, `[C]` over the batch as in `Stats(x)` or `[N, C]` over each sample as in `Stats(x, True)`. Ops that
+take stats, their gradients or `w`, `b` of a norm accept both shapes. Ops are in `kerops.ops`.
 
 | kerops op | torch equivalent, weights in torch layout | backward op: gradients it returns |
 |:----------|:-----------------|:----------------------------------|
