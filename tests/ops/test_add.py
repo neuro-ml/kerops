@@ -1,3 +1,4 @@
+import pytest
 import torch
 
 from kerops.ops.addition import AddStats, AddStatsBackward
@@ -42,15 +43,18 @@ def test_addstats_backward(bsize, channels, other_1, other_2, other_3, per_sampl
     assert_close(grad, out_fp32.grad, max_error=1e-5, mean_error=1e-7)
 
 
-def test_addstats_exact(channels, power_of_2_shape, per_sample):
+@pytest.mark.parametrize('inplace', [False, True])
+def test_addstats_exact(channels, power_of_2_shape, per_sample, inplace):
     bsize, *sides = power_of_2_shape
     torch.manual_seed(322)
     x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
     y = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
 
-    out, mean, sqmean = AddStats(x, y, False, per_sample)
-
     reference = x.double() + y.double()
+
+    out, mean, sqmean = AddStats(x, y, inplace, per_sample)
+
+    assert (out is x) == inplace
     assert_exact(out, reference)
     reference_mean, reference_sqmean = reference_stats(reference, per_sample)
     assert_exact(mean, reference_mean)
