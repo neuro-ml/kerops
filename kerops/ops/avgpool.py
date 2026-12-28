@@ -26,6 +26,8 @@ def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536, short_row_
     output = torch.empty(out_shape, dtype=torch.float16, device=x.device, memory_format=torch.channels_last_3d)
 
     grid_batch, _, grid_H, grid_W, _ = output.shape
+    # With 2 warps a thread takes 64 registers for a block of 4096 and 180 for 8192: 4 times fewer threads fit an SM.
+    num_warps = short_row_warps if BLOCK_SIZE <= 4096 else long_row_warps
 
     mean, sqmean = zero_stats(output, per_sample)
     stats_stride, stats_voxels = stats_layout(output, mean, sqmean)
@@ -49,7 +51,7 @@ def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536, short_row_
         stats_voxels=stats_voxels,
         num_channels=num_channels,
         almost_half_d=almost_half_d,
-        num_warps=short_row_warps if BLOCK_SIZE <= 1024 else long_row_warps,
+        num_warps=num_warps,
     )
     return output, mean, sqmean
 

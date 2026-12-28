@@ -6,8 +6,8 @@ from kerops.ops.avgpool import AvgPoolCeilStats, AvgPoolCeilStatsBackward
 from kerops.utils import assert_close, assert_exact, reference_stats, small_integers
 
 # (bsize, H, W, D) with odd sides, whose last windows are partial, pooled to a power-of-2 voxel count, which keeps the
-# means of small integers exact.
-EXACT_SHAPES = [(2, 7, 15, 31), (1, 3, 3, 127), (4, 15, 7, 3)]
+# means of small integers exact. D = 511 reaches the long rows of the kernel.
+EXACT_SHAPES = [(2, 7, 15, 31), (1, 3, 3, 127), (1, 3, 3, 511), (4, 15, 7, 3)]
 
 
 def test_avgpool_ceil_stats(bsize, channels, other_1, other_2, other_3, per_sample):
