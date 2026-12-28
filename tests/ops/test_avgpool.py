@@ -26,7 +26,7 @@ def test_avgpool_ceil_stats(bsize, channels, other_1, other_2, other_3, per_samp
     # A view returned from an autograd.Function forbids in-place ops on it.
     assert not out._is_view()
 
-    reference = F.avg_pool3d(x.float(), 2, ceil_mode=True)
+    reference = torch_pool(x.float())
     assert_close(out, reference, max_error=1e-5, mean_error=1e-7)
     reference_mean, reference_sqmean = reference_stats(reference, per_sample)
     assert_close(mean, reference_mean, max_error=1e-4, mean_error=5e-5)
@@ -38,7 +38,7 @@ def test_avgpool_ceil_stats_backward(bsize, channels, other_1, other_2, other_3,
     x = torch.randn(bsize, channels, other_1, other_2, other_3, dtype=torch.float16, device='cuda').to(
         memory_format=torch.channels_last_3d
     )
-    out = F.avg_pool3d(x, 2, ceil_mode=True).contiguous(memory_format=torch.channels_last_3d)
+    out = torch_pool(x).contiguous(memory_format=torch.channels_last_3d)
     out_grad = torch.randn_like(out)
     # Scaled by the voxel count of the output, so that the stats add to the gradient as much as out_grad does.
     stats_shape = out.shape[:2] if per_sample else out.shape[1:2]
@@ -50,7 +50,7 @@ def test_avgpool_ceil_stats_backward(bsize, channels, other_1, other_2, other_3,
     assert not grad._is_view()
 
     x_fp32 = x.float().requires_grad_()
-    out_fp32 = F.avg_pool3d(x_fp32, 2, ceil_mode=True)
+    out_fp32 = torch_pool(x_fp32)
     # The op gets the forward output in fp16: the reference takes those values and keeps the fp32 gradients.
     out_fp32 = out_fp32 + (out.float() - out_fp32).detach()
     mean, sqmean = reference_stats(out_fp32, per_sample)
