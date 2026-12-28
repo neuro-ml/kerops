@@ -7,7 +7,7 @@ from ..utils import cdiv, stats_layout, zero_stats
 
 
 @ConfiguredFunction.configure()
-def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536):
+def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536, short_row_warps=2, long_row_warps=4):
     """Pooled x, its mean and mean of squares, the last two [N, C] if per_sample else [C]."""
     num_channels = x.shape[1]
     input_d = x.shape[-1]
@@ -49,7 +49,7 @@ def AvgPoolCeilStats(x, per_sample=False, /, *, l1_cache_bytes=65536):
         stats_voxels=stats_voxels,
         num_channels=num_channels,
         almost_half_d=almost_half_d,
-        num_warps=2 if BLOCK_SIZE <= 1024 else 4,
+        num_warps=short_row_warps if BLOCK_SIZE <= 1024 else long_row_warps,
     )
     return output, mean, sqmean
 
