@@ -52,7 +52,7 @@ def ApplyNormAct(x, weight, bias, activation, slope=0.01, /, *, l1_cache_bytes=6
 
 
 @ConfiguredFunction.configure()
-def ApplyNormActBackward(x, weight, bias, grad, activation, slope=0.01, /, *, l1_cache_bytes=65536, num_warps=8):
+def ApplyNormActBackward(x, weight, bias, grad, activation, slope=0.01, /, *, l1_cache_bytes=32768, num_warps=8):
     """Gradients of x, weight and bias, the last two of [N, C]."""
     check_inputs(x, weight, bias, activation)
     assert grad.shape == x.shape
