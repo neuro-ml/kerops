@@ -74,7 +74,8 @@ def AvgPoolCeilStatsBackward(
     d_inpgrad = inpgrad.shape[-1]
 
     assert d_outgrad * num_channels <= MAX_SIZE, f'C * D = {d_outgrad * num_channels} is over {MAX_SIZE}'
-    assert inpgrad.shape[1] == num_channels
+    pooled_shape = (bsize, num_channels, cdiv(h_outgrad, 2), cdiv(w_outgrad, 2), cdiv(d_outgrad, 2))
+    assert inpgrad.shape == pooled_shape, f'{tuple(inpgrad.shape)} is not {tuple(outgrad_shape)} pooled'
     assert inpgrad.shape == output.shape
     assert inpgrad.ndim == 5
     assert inpgrad.is_contiguous(memory_format=torch.channels_last_3d)
