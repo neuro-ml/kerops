@@ -18,7 +18,8 @@ def _AvgPoolCeilStats_cl3d_impl(
     batch_stride_output,
     H_stride_output,
     W_stride_output,
-    numel_no_channels_output,
+    stats_stride,
+    stats_voxels,
     num_channels: tl.constexpr,
     almost_half_d: tl.constexpr,
 ):
@@ -87,10 +88,11 @@ def _AvgPoolCeilStats_cl3d_impl(
     tl.store(Out_ptr + output_offset, output, mask=output_mask)
 
     output = tl.trans(output)
-    mean = tl.sum(output, axis=1) / numel_no_channels_output
-    sqmean = tl.sum(output * output, axis=1) / numel_no_channels_output
-    tl.atomic_add(Mean_ptr + channels_offset, mean, sem='relaxed')
-    tl.atomic_add(Sqmean_ptr + channels_offset, sqmean, sem='relaxed')
+    mean = tl.sum(output, axis=1) / stats_voxels
+    sqmean = tl.sum(output * output, axis=1) / stats_voxels
+    stats_offset = batch * stats_stride + channels_offset
+    tl.atomic_add(Mean_ptr + stats_offset, mean, sem='relaxed')
+    tl.atomic_add(Sqmean_ptr + stats_offset, sqmean, sem='relaxed')
 
 
 @triton.jit
@@ -110,7 +112,8 @@ def _AvgPoolCeilStats_cl3d_backward_impl(
     batch_stride_inpgrad,
     H_stride_inpgrad,
     W_stride_inpgrad,
-    numel_no_channels_inpgrad,
+    stats_stride,
+    stats_voxels,
     num_channels: tl.constexpr,
     almost_half_d: tl.constexpr,
 ):
@@ -138,8 +141,9 @@ def _AvgPoolCeilStats_cl3d_backward_impl(
     inpgrad = tl.load(Inpgrad_ptr + inpgrad_offset, mask=inpgrad_mask, other=0.0)
     output = tl.load(Output_ptr + inpgrad_offset, mask=inpgrad_mask, other=0.0)
 
-    meangrad = tl.load(Meangrad_ptr + channels_offset)[None, :, None]
-    sqmeangrad = tl.load(Sqmeangrad_ptr + channels_offset)[None, :, None]
+    stats_offset = batch * stats_stride + channels_offset
+    meangrad = tl.load(Meangrad_ptr + stats_offset)[None, :, None]
+    sqmeangrad = tl.load(Sqmeangrad_ptr + stats_offset)[None, :, None]
 
     normalizer = tl.sum(outgrad_mask.to(tl.float16), axis=2)[:, :, None].to(tl.float16)
 
@@ -155,8 +159,8 @@ def _AvgPoolCeilStats_cl3d_backward_impl(
     else:
         normalizer *= 2
 
-    meangrad = meangrad / numel_no_channels_inpgrad
-    sqmeangrad = 2 * output.to(tl.float32) * sqmeangrad / numel_no_channels_inpgrad
+    meangrad = meangrad / stats_voxels
+    sqmeangrad = 2 * output.to(tl.float32) * sqmeangrad / stats_voxels
     grad = (inpgrad + meangrad + sqmeangrad) / normalizer
 
     # first

@@ -1,6 +1,8 @@
 import triton
 import triton.language as tl
 
+from ..voxel_blocks import block_offsets
+
 ACTIVATIONS = ('relu', 'leaky_relu', 'silu', 'gelu_tanh')
 
 
@@ -22,32 +24,19 @@ def _activation(z, slope, activation: tl.constexpr):
 
 
 @triton.jit
-def _block_offsets(voxels, num_channels: tl.constexpr, block_voxels: tl.constexpr):
-    """Offsets and mask of the program's [block_voxels, C] activations and offsets of its sample's C weights."""
-    block = tl.program_id(0)
-    sample = tl.program_id(1)
-
-    channels_offset = tl.arange(0, num_channels)
-    voxels_offset = tl.arange(0, block_voxels)
-    offset = (sample * voxels + block * block_voxels) * num_channels
-    offset = offset + voxels_offset[:, None] * num_channels + channels_offset[None, :]
-    mask = (voxels_offset < voxels - block * block_voxels)[:, None]
-    return offset, mask, sample * num_channels + channels_offset
-
-
-@triton.jit
 def _ApplyNormAct_cl3d_impl(
     X_ptr,
     Weight_ptr,
     Bias_ptr,
     Out_ptr,
     slope,
+    stats_stride,
     voxels,
     num_channels: tl.constexpr,
     block_voxels: tl.constexpr,
     activation: tl.constexpr,
 ):
-    offset, mask, stats_offset = _block_offsets(voxels, num_channels, block_voxels)
+    offset, mask, stats_offset = block_offsets(voxels, stats_stride, num_channels, block_voxels)
 
     x = tl.load(X_ptr + offset, mask=mask, other=0).to(tl.float32)
     weight = tl.load(Weight_ptr + stats_offset)[None, :]
@@ -67,12 +56,13 @@ def _ApplyNormAct_cl3d_backward_impl(
     Weight_grad_ptr,
     Bias_grad_ptr,
     slope,
+    stats_stride,
     voxels,
     num_channels: tl.constexpr,
     block_voxels: tl.constexpr,
     activation: tl.constexpr,
 ):
-    offset, mask, stats_offset = _block_offsets(voxels, num_channels, block_voxels)
+    offset, mask, stats_offset = block_offsets(voxels, stats_stride, num_channels, block_voxels)
 
     x = tl.load(X_ptr + offset, mask=mask, other=0).to(tl.float32)
     grad = tl.load(Grad_ptr + offset, mask=mask, other=0).to(tl.float32)

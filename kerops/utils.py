@@ -18,6 +18,12 @@ def sparse_signs(*shape, sum_length):
     return signs * (torch.rand(shape, device='cuda') < 250 / sum_length**0.5)
 
 
+def reference_stats(x, per_sample):
+    """Mean and mean of squares, [N, C] if per_sample else [C]."""
+    dims = (2, 3, 4) if per_sample else (0, 2, 3, 4)
+    return x.mean(dims), x.square().mean(dims)
+
+
 @torch.no_grad()
 def assert_exact(result, reference):
     """Raises unless `result` equals the float64 `reference`, which inputs of small integers keep exact in the dtype of

@@ -41,11 +41,11 @@ def cycled_activation(bsize, other_1, other_2, other_3):
     return list(ACTIVATIONS)[(bsize + other_1 + other_2 + other_3) % len(ACTIVATIONS)]
 
 
-def test_apply_norm_act(bsize, channels, other_1, other_2, other_3, cycled_activation):
+def test_apply_norm_act(bsize, channels, other_1, other_2, other_3, per_sample, cycled_activation):
     torch.manual_seed(322)
     x = random_input(bsize, channels, other_1, other_2, other_3)
-    weight = torch.randn(bsize, channels, device='cuda') + 0.5
-    bias = torch.randn(bsize, channels, device='cuda') * 2
+    stats_shape = x.shape[:2] if per_sample else x.shape[1:2]
+    weight, bias = torch.randn(stats_shape, device='cuda') + 0.5, torch.randn(stats_shape, device='cuda') * 2
 
     out = ApplyNormAct(x, weight, bias, cycled_activation, 0.2)
 
@@ -53,42 +53,27 @@ def test_apply_norm_act(bsize, channels, other_1, other_2, other_3, cycled_activ
     assert_close(out, reference, max_error=2e-6, mean_error=1e-8)
 
 
-def test_apply_norm_act_backward(bsize, channels, other_1, other_2, other_3, cycled_activation):
+def test_apply_norm_act_backward(bsize, channels, other_1, other_2, other_3, per_sample, cycled_activation):
     torch.manual_seed(322)
-    x = random_input(bsize, channels, other_1, other_2, other_3)
-    weight = torch.randn(bsize, channels, device='cuda') + 0.5
-    bias = torch.randn(bsize, channels, device='cuda') * 2
-    out_grad = torch.randn_like(x)
+    # Means of 1, because sums of zero-mean gradients can cancel down to their rounding errors.
+    x = random_input(bsize, channels, other_1, other_2, other_3) + 1
+    stats_shape = x.shape[:2] if per_sample else x.shape[1:2]
+    weight, bias = torch.randn(stats_shape, device='cuda') + 0.5, torch.randn(stats_shape, device='cuda') * 2
+    out_grad = torch.randn_like(x) + 1
 
     grads = ApplyNormActBackward(x, weight, bias, out_grad, cycled_activation, 0.2)
 
     assert_grads_close(grads, torch_norm_act_grads(x, weight, bias, out_grad, cycled_activation, 0.2))
 
 
-@pytest.mark.parametrize('activation', ACTIVATIONS)
-def test_apply_norm_act_batch_norm(channels, exact_shape, activation):
-    bsize, *sides = exact_shape
-    torch.manual_seed(322)
-    x = random_input(bsize, channels, *sides)
-    weight, bias = torch.randn(channels, device='cuda') + 0.5, torch.randn(channels, device='cuda') * 2
-    out_grad = torch.randn_like(x)
-    repeated = weight.repeat(bsize, 1), bias.repeat(bsize, 1)
-
-    out = ApplyNormAct(x, *repeated, activation)
-    grad, weight_grad, bias_grad = ApplyNormActBackward(x, *repeated, out_grad, activation)
-
-    assert_close(out, torch_norm_act(x, weight, bias, activation), max_error=2e-6, mean_error=1e-8)
-    references = torch_norm_act_grads(x, weight, bias, out_grad, activation)
-    assert_grads_close((grad, weight_grad.sum(0), bias_grad.sum(0)), references)
-
-
 @pytest.mark.parametrize('activation', ['relu', 'leaky_relu'])
-def test_apply_norm_act_exact(channels, exact_shape, activation):
+def test_apply_norm_act_exact(channels, exact_shape, per_sample, activation):
     bsize, *sides = exact_shape
     torch.manual_seed(322)
     x = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
     out_grad = small_integers(bsize, channels, *sides).to(memory_format=torch.channels_last_3d)
-    weight, bias = small_integers(2, bsize, channels, dtype=torch.float32)
+    stats_shape = x.shape[:2] if per_sample else x.shape[1:2]
+    weight, bias = small_integers(2, *stats_shape, dtype=torch.float32)
 
     out = ApplyNormAct(x, weight, bias, activation, 0.5)
     grads = ApplyNormActBackward(x, weight, bias, out_grad, activation, 0.5)
@@ -106,11 +91,11 @@ def test_apply_norm_act_far_from_zero(activation):
     weight, bias = torch.ones(2, 2, 2, device='cuda')
     out_grad = torch.randn_like(x)
 
-    out = ApplyNormAct(x, weight, bias, activation, 0.2)
-    grads = ApplyNormActBackward(x, weight, bias, out_grad, activation, 0.2)
+    out = ApplyNormAct(x, weight, bias, activation)
+    grads = ApplyNormActBackward(x, weight, bias, out_grad, activation)
 
-    assert_close(out, torch_norm_act(x, weight, bias, activation, 0.2), max_error=1e-10, mean_error=1e-10)
-    assert_grads_close(grads, torch_norm_act_grads(x, weight, bias, out_grad, activation, 0.2))
+    assert_close(out, torch_norm_act(x, weight, bias, activation), max_error=1e-10, mean_error=1e-10)
+    assert_grads_close(grads, torch_norm_act_grads(x, weight, bias, out_grad, activation))
 
 
 @pytest.mark.parametrize('activation', ACTIVATIONS)
@@ -128,3 +113,10 @@ def test_apply_norm_act_propagates_nan(activation):
     )
     for result, reference in zip(results, references):
         assert torch.equal(result.isnan(), reference.isnan())
+
+
+@pytest.mark.parametrize('stats_shape', [(1, 4), (4, 2), (2, 1), (2, 4, 1)], ids=str)
+def test_apply_norm_act_rejects_stats_shape(stats_shape):
+    x, stats = random_input(2, 4, 8, 8, 8), torch.ones(stats_shape, device='cuda')
+    with pytest.raises(AssertionError):
+        ApplyNormAct(x, stats, stats, 'relu')

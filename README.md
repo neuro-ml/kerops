@@ -8,7 +8,8 @@ pip install kerops
 
 # What is implemented
 Activations are fp16 `(N, C, H, W, D)` in `channels_last_3d` with C a power of 2; stats are the per-channel mean and mean
-of squares over N, H, W, D in fp32. Ops are in `kerops.ops`.
+of squares in fp32, `[C]` over the batch or, with `per_sample=True`, `[N, C]` over each sample. Ops that take stats, their
+gradients or `w`, `b` of a norm accept both shapes. Ops are in `kerops.ops`.
 
 | kerops op | torch equivalent, weights in torch layout | backward op: gradients it returns |
 |:----------|:-----------------|:----------------------------------|
@@ -16,10 +17,10 @@ of squares over N, H, W, D in fp32. Ops are in `kerops.ops`.
 | `conv.DWConv(x, w)`, `w` of `[3, 3, 3, C]` | `F.conv3d(x, w, padding=1, groups=C)` | `conv.DWConvWGRAD(x, grad)`: `w` |
 | `linear.ReLULinearAdd(x, w, y)`, `w` of `[C, C / 2]` | `F.relu(x) @ w + y` over channels | `linear.ReLULinearBackward(x, grad, w)`: `x`, `w` |
 | `linear.LinBReLULinAdd(x, w_up, w_down, b, y)`, `w_up` of `[C, 2C]` | `F.relu(x @ w_up + b) @ w_down + y` over channels | `linear.LinBReLULinBackward(x, grad, w_up, w_down, b)`: `x`, `w_up`, `w_down`, `b` |
-| `addition.AddStats(x, y)` | `x + y` and its stats | `addition.AddStatsBackward(grad, mean_grad, sqmean_grad, x + y)`: `x` |
-| `avgpool.AvgPoolCeilStats(x)` | `F.avg_pool3d(x, 2, ceil_mode=True)` and its stats | `avgpool.AvgPoolCeilStatsBackward(grad, mean_grad, sqmean_grad, out, x.shape)`: `x` |
-| `norm_act.ApplyNormAct(x, w, b, activation, slope)`, `w`, `b` of `[N, C]` | `f(x * w + b)` per sample and channel: norm with stats folded into `w`, `b`; `f` one of `relu`, `leaky_relu` with `slope`, `silu`, `gelu_tanh` | `norm_act.ApplyNormActBackward(x, w, b, grad, activation, slope)`: `x`, `w`, `b` |
-| `stats.Stats(x)` | stats of `x` | `stats.StatsBackward(x, mean_grad, sqmean_grad)`: `x` |
+| `addition.AddStats(x, y, inplace, per_sample)` | `x + y` and its stats | `addition.AddStatsBackward(grad, mean_grad, sqmean_grad, x + y)`: `x` |
+| `avgpool.AvgPoolCeilStats(x, per_sample)` | `F.avg_pool3d(x, 2, ceil_mode=True)` and its stats | `avgpool.AvgPoolCeilStatsBackward(grad, mean_grad, sqmean_grad, out, x.shape)`: `x` |
+| `norm_act.ApplyNormAct(x, w, b, activation, slope)`, `w`, `b` of `[C]` or `[N, C]` | `f(x * w + b)`: norm with stats folded into `w`, `b`; `f` one of `relu`, `leaky_relu` with `slope`, `silu`, `gelu_tanh` | `norm_act.ApplyNormActBackward(x, w, b, grad, activation, slope)`: `x`, `w`, `b` |
+| `stats.Stats(x, per_sample)` | stats of `x` | `stats.StatsBackward(x, mean_grad, sqmean_grad)`: `x` |
 | `quantization.QuantUint8Window(x, window)` | `((x.clamp(-window, window) + window) / (2 * window) * 255).to(torch.uint8)` | `quantization.DequantUint8Window(q, dtype, window)`: `x` back |
 
 # How fast is it?

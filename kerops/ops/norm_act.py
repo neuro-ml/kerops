@@ -1,11 +1,9 @@
-from math import floor, log2
-
 import torch
 from triton import next_power_of_2
 
 from ..kernels.norm_act import ACTIVATIONS, _ApplyNormAct_cl3d_backward_impl, _ApplyNormAct_cl3d_impl
 from ..settings import ConfiguredFunction
-from ..utils import cdiv
+from ..voxel_blocks import split_voxels, stats_layout
 
 
 def check_inputs(x, weight, bias, activation):
@@ -14,26 +12,16 @@ def check_inputs(x, weight, bias, activation):
     assert num_channels == next_power_of_2(num_channels)
     assert x.dtype == torch.float16
     assert x.is_contiguous(memory_format=torch.channels_last_3d)
-    assert weight.shape == bias.shape == x.shape[:2]
     assert weight.dtype == bias.dtype == torch.float32
-    assert weight.is_contiguous()
-    assert bias.is_contiguous()
     assert activation in ACTIVATIONS
-
-
-def split_voxels(x, l1_cache_bytes):
-    """Voxels of a sample, voxels of a block and the launch grid (blocks of a sample, samples)."""
-    num_samples, num_channels = x.shape[:2]
-    voxels = x[0, 0].numel()
-    block_voxels = 2 ** floor(log2(min(l1_cache_bytes // x.element_size() // num_channels, voxels)))
-    return voxels, block_voxels, (cdiv(voxels, block_voxels), num_samples)
 
 
 @ConfiguredFunction.configure()
 def ApplyNormAct(x, weight, bias, activation, slope=0.01, /, *, l1_cache_bytes=4096, num_warps=8):
-    """activation(x * weight + bias) with weight and bias of [N, C]; slope is used by leaky_relu only."""
+    """activation(x * weight + bias) with weight and bias of [C] or [N, C]; slope is used by leaky_relu only."""
     check_inputs(x, weight, bias, activation)
     voxels, block_voxels, grid = split_voxels(x, l1_cache_bytes)
+    stats_stride, _ = stats_layout(x, weight, bias)
     output = torch.empty_like(x)
 
     _ApplyNormAct_cl3d_impl[grid](
@@ -42,6 +30,7 @@ def ApplyNormAct(x, weight, bias, activation, slope=0.01, /, *, l1_cache_bytes=4
         bias,
         output,
         float(slope),
+        stats_stride,
         voxels,
         num_channels=x.shape[1],
         block_voxels=block_voxels,
@@ -53,15 +42,15 @@ def ApplyNormAct(x, weight, bias, activation, slope=0.01, /, *, l1_cache_bytes=4
 
 @ConfiguredFunction.configure()
 def ApplyNormActBackward(x, weight, bias, grad, activation, slope=0.01, /, *, l1_cache_bytes=32768, num_warps=8):
-    """Gradients of x, weight and bias, the last two of [N, C]."""
+    """Gradients of x, weight and bias, each of the shape of its tensor."""
     check_inputs(x, weight, bias, activation)
     assert grad.shape == x.shape
     assert grad.dtype == torch.float16
     assert grad.is_contiguous(memory_format=torch.channels_last_3d)
     voxels, block_voxels, grid = split_voxels(x, l1_cache_bytes)
+    stats_stride, _ = stats_layout(x, weight, bias)
     x_grad = torch.empty_like(x)
-    weight_grad = torch.zeros(x.shape[:2], dtype=torch.float32, device=x.device)
-    bias_grad = torch.zeros(x.shape[:2], dtype=torch.float32, device=x.device)
+    weight_grad, bias_grad = torch.zeros_like(weight), torch.zeros_like(bias)
 
     _ApplyNormAct_cl3d_backward_impl[grid](
         x,
@@ -72,6 +61,7 @@ def ApplyNormActBackward(x, weight, bias, grad, activation, slope=0.01, /, *, l1
         weight_grad,
         bias_grad,
         float(slope),
+        stats_stride,
         voxels,
         num_channels=x.shape[1],
         block_voxels=block_voxels,

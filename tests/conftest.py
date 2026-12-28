@@ -6,6 +6,11 @@ def channels(request):
     return request.param
 
 
+@pytest.fixture(params=[False, True], ids=['batch', 'per_sample'])
+def per_sample(request):
+    return request.param
+
+
 @pytest.fixture(params=[16, 32])
 def channels_out(request):
     return request.param

@@ -180,7 +180,7 @@ def norm_gelu(c, s):
     x, weight, bias = activation(c, s), vector(c), vector(c)
     weight_torch, bias_torch = per_channel(weight.half()), per_channel(bias.half())
     return (
-        lambda: ApplyNormAct(x, weight[None], bias[None], 'gelu_tanh'),
+        lambda: ApplyNormAct(x, weight, bias, 'gelu_tanh'),
         lambda: F.gelu(torch.addcmul(bias_torch, x, weight_torch), approximate='tanh'),
     )
 
@@ -193,7 +193,7 @@ def norm_gelu_backward(c, s):
         z_grad = torch.ops.aten.gelu_backward(grad, x * weight_torch + bias_torch, approximate='tanh')
         return (z_grad * weight_torch).half(), (z_grad * x).sum(DIMS), z_grad.sum(DIMS)
 
-    return lambda: ApplyNormActBackward(x, weight[None], bias[None], grad, 'gelu_tanh'), reference
+    return lambda: ApplyNormActBackward(x, weight, bias, grad, 'gelu_tanh'), reference
 
 
 def stats_forward(c, s):
