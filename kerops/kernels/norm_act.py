@@ -8,7 +8,7 @@ ACTIVATIONS = ('relu', 'leaky_relu', 'silu', 'gelu_tanh')
 def _activation(z, slope, activation: tl.constexpr):
     """Value and derivative at z; slope is that of leaky_relu below zero."""
     if activation == 'relu':
-        return tl.maximum(z, 0.0), (z > 0).to(tl.float32)
+        return tl.where(z <= 0, 0.0, z), tl.where(z <= 0, 0.0, 1.0)
     elif activation == 'leaky_relu':
         derivative = tl.where(z > 0, 1.0, slope)
         return z * derivative, derivative

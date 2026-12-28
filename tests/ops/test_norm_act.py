@@ -111,3 +111,20 @@ def test_apply_norm_act_far_from_zero(activation):
 
     assert_close(out, torch_norm_act(x, weight, bias, activation, 0.2), max_error=1e-10, mean_error=1e-10)
     assert_grads_close(grads, torch_norm_act_grads(x, weight, bias, out_grad, activation, 0.2))
+
+
+@pytest.mark.parametrize('activation', ACTIVATIONS)
+def test_apply_norm_act_propagates_nan(activation):
+    torch.manual_seed(322)
+    x = random_input(2, 4, 8, 8, 8)
+    x[0, 1, 2, 3, 4] = float('nan')
+    weight, bias = torch.randn(2, 2, 4, device='cuda')
+    out_grad = torch.randn_like(x)
+
+    results = ApplyNormAct(x, weight, bias, activation), *ApplyNormActBackward(x, weight, bias, out_grad, activation)
+
+    references = torch_norm_act(x, weight, bias, activation), *torch_norm_act_grads(
+        x, weight, bias, out_grad, activation
+    )
+    for result, reference in zip(results, references):
+        assert torch.equal(result.isnan(), reference.isnan())
