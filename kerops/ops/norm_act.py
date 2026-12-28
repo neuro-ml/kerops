@@ -12,7 +12,7 @@ def check_inputs(x, weight, bias, activation):
     assert num_channels == next_power_of_2(num_channels)
     assert x.dtype == torch.float16
     assert x.is_contiguous(memory_format=torch.channels_last_3d)
-    assert activation in ACTIVATIONS
+    assert activation in ACTIVATIONS, f'{activation} is not one of {ACTIVATIONS}'
 
 
 @ConfiguredFunction.configure()

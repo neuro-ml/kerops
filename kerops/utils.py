@@ -97,7 +97,7 @@ def stats_layout(x, first, second):
     """Step from the stats of a sample to those of the next, 0 for [C] of the whole batch and C for [N, C], and how many
     voxels each of them covers."""
     assert first.shape == second.shape
-    assert first.shape in (x.shape[:2], x.shape[1:2])
+    assert first.shape in (x.shape[:2], x.shape[1:2]), f'{tuple(first.shape)} is neither [C] nor [N, C] of x'
     assert first.is_contiguous()
     assert second.is_contiguous()
     return x.shape[1] if first.ndim == 2 else 0, x.numel() // first.numel()
