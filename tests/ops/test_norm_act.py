@@ -3,7 +3,7 @@ import torch
 from torch.nn import functional as F
 
 from kerops.ops.norm_act import ApplyNormAct, ApplyNormActBackward
-from kerops.utils import assert_close, assert_exact, assert_wgrad_close, small_integers
+from kerops.utils import assert_close, assert_exact, assert_wgrad_close, shifted_normal, small_integers
 
 ACTIVATIONS = {
     'relu': lambda z, slope: F.relu(z),
@@ -66,11 +66,10 @@ def test_apply_norm_act_takes_fp16_weight(activation):
 
 def test_apply_norm_act_backward(bsize, channels, other_1, other_2, other_3, per_sample, cycled_activation):
     torch.manual_seed(322)
-    # Means of 1, because sums of zero-mean gradients can cancel down to their rounding errors.
-    x = random_input(bsize, channels, other_1, other_2, other_3) + 1
+    x = shifted_normal(bsize, channels, other_1, other_2, other_3)
     stats_shape = x.shape[:2] if per_sample else x.shape[1:2]
     weight, bias = torch.randn(stats_shape, device='cuda') + 0.5, torch.randn(stats_shape, device='cuda') * 2
-    out_grad = torch.randn_like(x) + 1
+    out_grad = shifted_normal(bsize, channels, other_1, other_2, other_3)
 
     grads = ApplyNormActBackward(x, weight, bias, out_grad, cycled_activation, 0.2)
 

@@ -13,6 +13,13 @@ def small_integers(*shape, magnitude=2, dtype=torch.float16):
     return torch.randint(-magnitude, magnitude + 1, shape, device='cuda', dtype=dtype)
 
 
+def shifted_normal(bsize, channels, *sides):
+    """fp16 normal around a mean from 1 to 2, random for each sample and channel: a mean near 0 is mostly rounding."""
+    shift = 1 + torch.rand(bsize, channels, 1, 1, 1, device='cuda')
+    x = (torch.randn(bsize, channels, *sides, device='cuda') + shift).half()
+    return x.to(memory_format=torch.channels_last_3d)
+
+
 def sparse_signs(*shape, sum_length):
     """fp16 ±1 at so few positions that a sum of products of two such over `sum_length` positions spreads by about 250,
     within the integers fp16 holds, 0 elsewhere."""
@@ -21,7 +28,8 @@ def sparse_signs(*shape, sum_length):
 
 
 def reference_stats(x, per_sample):
-    """Mean and mean of squares, [N, C] if per_sample else [C]."""
+    """float64 mean and mean of squares, [N, C] if per_sample else [C]."""
+    x = x.double()
     dims = (2, 3, 4) if per_sample else (0, 2, 3, 4)
     return x.mean(dims), x.square().mean(dims)
 

@@ -1,20 +1,18 @@
 import torch
 
 from kerops.ops.stats import Stats, StatsBackward
-from kerops.utils import assert_close, assert_exact, reference_stats, small_integers
+from kerops.utils import assert_close, assert_exact, reference_stats, shifted_normal, small_integers
 
 
 def test_stats(bsize, channels, other_1, other_2, other_3, per_sample):
     torch.manual_seed(322)
-    x = torch.randn(bsize, channels, other_1, other_2, other_3, dtype=torch.float16, device='cuda').to(
-        memory_format=torch.channels_last_3d
-    )
+    x = shifted_normal(bsize, channels, other_1, other_2, other_3)
 
     mean, sqmean = Stats(x, per_sample)
 
-    reference_mean, reference_sqmean = reference_stats(x.float(), per_sample)
-    assert_close(mean, reference_mean, max_error=1e-5, mean_error=3e-6)
-    assert_close(sqmean, reference_sqmean, max_error=1e-5, mean_error=3e-6)
+    reference_mean, reference_sqmean = reference_stats(x, per_sample)
+    assert_close(mean, reference_mean, max_error=3e-6, mean_error=1e-6)
+    assert_close(sqmean, reference_sqmean, max_error=3e-6, mean_error=1e-6)
 
 
 def test_stats_backward(bsize, channels, other_1, other_2, other_3, per_sample):
@@ -43,7 +41,7 @@ def test_stats_exact(exact_channels, power_of_2_shape, per_sample):
 
     mean, sqmean = Stats(x, per_sample)
 
-    reference_mean, reference_sqmean = reference_stats(x.double(), per_sample)
+    reference_mean, reference_sqmean = reference_stats(x, per_sample)
     assert_exact(mean, reference_mean)
     assert_exact(sqmean, reference_sqmean)
 

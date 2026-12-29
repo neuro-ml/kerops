@@ -2,25 +2,21 @@ import pytest
 import torch
 
 from kerops.ops.addition import AddStats, AddStatsBackward
-from kerops.utils import assert_close, assert_exact, reference_stats, small_integers
+from kerops.utils import assert_close, assert_exact, reference_stats, shifted_normal, small_integers
 
 
 def test_addstats(bsize, channels, other_1, other_2, other_3, per_sample):
     torch.manual_seed(322)
-    x = torch.randn(bsize, channels, other_1, other_2, other_3, dtype=torch.float16, device='cuda').to(
-        memory_format=torch.channels_last_3d
-    )
-    y = torch.randn(bsize, channels, other_1, other_2, other_3, dtype=torch.float16, device='cuda').to(
-        memory_format=torch.channels_last_3d
-    )
+    x = shifted_normal(bsize, channels, other_1, other_2, other_3)
+    y = shifted_normal(bsize, channels, other_1, other_2, other_3)
 
     out, mean, sqmean = AddStats(x, y, False, per_sample)
 
     assert_close(out, x.float() + y.float(), max_error=1e-5, mean_error=1e-7)
     # The stats are of the fp16 sum the op returns.
-    reference_mean, reference_sqmean = reference_stats(out.float(), per_sample)
-    assert_close(mean, reference_mean, max_error=5e-6, mean_error=2e-6)
-    assert_close(sqmean, reference_sqmean, max_error=5e-6, mean_error=2e-6)
+    reference_mean, reference_sqmean = reference_stats(out, per_sample)
+    assert_close(mean, reference_mean, max_error=3e-6, mean_error=1e-6)
+    assert_close(sqmean, reference_sqmean, max_error=3e-6, mean_error=1e-6)
 
 
 def test_addstats_backward(bsize, channels, other_1, other_2, other_3, per_sample):

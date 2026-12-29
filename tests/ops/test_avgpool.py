@@ -3,7 +3,7 @@ import torch
 from torch.nn import functional as F
 
 from kerops.ops.avgpool import AvgPoolCeilStats, AvgPoolCeilStatsBackward
-from kerops.utils import assert_close, assert_exact, reference_stats, small_integers
+from kerops.utils import assert_close, assert_exact, reference_stats, shifted_normal, small_integers
 
 # (bsize, H, W, D) with odd sides, whose last windows are partial, pooled to a power-of-2 voxel count, which keeps the
 # means of small integers exact. D = 127 of 256 channels is the longest row the kernel takes.
@@ -18,9 +18,7 @@ def torch_pool(x):
 
 def test_avgpool_ceil_stats(bsize, channels, other_1, other_2, other_3, per_sample):
     torch.manual_seed(322)
-    x = torch.randn(bsize, channels, other_1, other_2, other_3, dtype=torch.float16, device='cuda').to(
-        memory_format=torch.channels_last_3d
-    )
+    x = shifted_normal(bsize, channels, other_1, other_2, other_3)
 
     out, mean, sqmean = AvgPoolCeilStats(x, per_sample)
     # A view returned from an autograd.Function forbids in-place ops on it.
@@ -29,8 +27,8 @@ def test_avgpool_ceil_stats(bsize, channels, other_1, other_2, other_3, per_samp
     reference = torch_pool(x.float())
     assert_close(out, reference, max_error=1e-5, mean_error=1e-7)
     reference_mean, reference_sqmean = reference_stats(reference, per_sample)
-    assert_close(mean, reference_mean, max_error=1e-4, mean_error=5e-5)
-    assert_close(sqmean, reference_sqmean, max_error=1e-4, mean_error=5e-5)
+    assert_close(mean, reference_mean, max_error=1e-5, mean_error=5e-6)
+    assert_close(sqmean, reference_sqmean, max_error=1e-5, mean_error=5e-6)
 
 
 def test_avgpool_ceil_stats_backward(bsize, channels, other_1, other_2, other_3, per_sample):

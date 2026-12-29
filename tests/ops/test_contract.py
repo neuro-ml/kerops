@@ -44,6 +44,19 @@ def test_returns_fp16_channels_last(op):
     assert out.is_contiguous(memory_format=torch.channels_last_3d)
 
 
+@pytest.mark.parametrize('shape', [(4,), (2, 4)], ids=['batch', 'per_sample'])
+def test_returns_fp32_stats(shape):
+    x, stats, per_sample = ones(2, 4, 8, 8, 8), torch.ones(shape, device='cuda'), len(shape) == 2
+    results = {
+        'Stats': Stats(x, per_sample),
+        'AddStats': AddStats(x, x, False, per_sample)[1:],
+        'AvgPoolCeilStats': AvgPoolCeilStats(x, per_sample)[1:],
+        'ApplyNormActBackward': ApplyNormActBackward(x, stats, stats, x, 'relu')[1:],
+    }
+    for op, pair in results.items():
+        assert [(tensor.dtype, tensor.shape) for tensor in pair] == [(torch.float32, shape)] * 2, op
+
+
 @per_op
 @pytest.mark.parametrize(
     'options', [{'dtype': torch.float32}, {'memory_format': torch.contiguous_format}], ids=['fp32', 'channels_first']
