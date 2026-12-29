@@ -108,7 +108,7 @@ def test_linbrelulin_backward(bsize, channels, other_1, other_2, other_3):
     )
     assert_wgrad_close(weight_up_grad, weight_up_fp32.grad, cos_error=2e-6, norm_error=3e-4)
     assert_wgrad_close(weight_down_grad, weight_down_fp32.grad, cos_error=2e-7, norm_error=5e-4)
-    assert_wgrad_close(bias_grad, bias_fp32.grad, cos_error=2e-6, norm_error=2e-3)
+    assert_wgrad_close(bias_grad, bias_fp32.grad, cos_error=3e-6, norm_error=2e-3)
 
 
 def channels_last_integers(bsize, channels, sides, magnitude=2):

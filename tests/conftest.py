@@ -6,6 +6,17 @@ def channels(request):
     return request.param
 
 
+# With the wide layers of a network, too large for the random shapes.
+@pytest.fixture(params=[2, 4, 8, 16, 32, 64, 128, 256])
+def exact_channels(request):
+    return request.param
+
+
+@pytest.fixture(params=[False, True], ids=['batch', 'per_sample'])
+def per_sample(request):
+    return request.param
+
+
 @pytest.fixture(params=[16, 32])
 def channels_out(request):
     return request.param
@@ -16,17 +27,17 @@ def bsize(request):
     return request.param
 
 
-@pytest.fixture(params=[2, 3, 13, 16, 32, 37, 53, 64])
+@pytest.fixture(params=[1, 2, 3, 13, 16, 32, 37, 53, 64])
 def other_1(request):
     return request.param
 
 
-@pytest.fixture(params=[2, 3, 13, 16, 32, 37, 53, 64])
+@pytest.fixture(params=[1, 2, 3, 13, 16, 32, 37, 53, 64])
 def other_2(request):
     return request.param
 
 
-@pytest.fixture(params=[2, 3, 13, 16, 32, 37, 53, 64])
+@pytest.fixture(params=[1, 2, 3, 13, 16, 32, 37, 53, 64])
 def other_3(request):
     return request.param
 
